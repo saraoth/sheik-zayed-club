@@ -1,0 +1,99 @@
+{
+  "entities": {
+    "Coach": {
+      "title": "Coach",
+      "description": "A sports club coach",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "sport": { "type": "string" },
+        "experience": { "type": "number" },
+        "rating": { "type": "number" },
+        "image": { "type": "string" },
+        "bio": { "type": "string" },
+        "schedule": { "type": "array", "items": { "type": "string" } }
+      },
+      "required": ["name", "sport", "experience", "rating"]
+    },
+    "Activity": {
+      "title": "Activity",
+      "description": "A sports activity",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "category": { "type": "string" },
+        "coachId": { "type": "string" },
+        "coachName": { "type": "string" },
+        "schedule": { "type": "string" },
+        "image": { "type": "string" },
+        "description": { "type": "string" },
+        "price": { "type": "number" }
+      },
+      "required": ["name", "category", "coachId", "price"]
+    },
+    "NewsItem": {
+      "title": "News Item",
+      "description": "A club news article",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "type": { "type": "string" },
+        "date": { "type": "string" },
+        "description": { "type": "string" },
+        "content": { "type": "string" },
+        "image": { "type": "string" },
+        "category": { "type": "string" }
+      },
+      "required": ["title", "type", "date", "content"]
+    },
+    "Booking": {
+      "title": "Booking",
+      "description": "A session booking",
+      "type": "object",
+      "properties": {
+        "activityId": { "type": "string" },
+        "coachId": { "type": "string" },
+        "date": { "type": "string" },
+        "time": { "type": "string" },
+        "userName": { "type": "string" },
+        "userEmail": { "type": "string" },
+        "userId": { "type": "string" }
+      },
+      "required": ["activityId", "coachId", "date", "time", "userId"]
+    },
+    "User": {
+      "title": "User",
+      "description": "A club member or admin",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "email": { "type": "string" },
+        "role": { "type": "string", "enum": ["admin", "member"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "role"]
+    }
+  },
+  "firestore": {
+    "/coaches/{coachId}": {
+      "schema": "Coach",
+      "description": "Club coaches"
+    },
+    "/activities/{activityId}": {
+      "schema": "Activity",
+      "description": "Club activities"
+    },
+    "/news/{newsId}": {
+      "schema": "NewsItem",
+      "description": "Club news"
+    },
+    "/bookings/{bookingId}": {
+      "schema": "Booking",
+      "description": "User bookings"
+    },
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profiles and roles"
+    }
+  }
+}

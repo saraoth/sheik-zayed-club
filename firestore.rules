@@ -1,0 +1,183 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: coaches
+    // Document ID: auto-generated
+    // Fields:
+    //   - name: string (required)
+    //   - sport: string (required)
+    //   - experience: number (required)
+    //   - rating: number (required)
+    //   - image: string (optional)
+    //   - bio: string (optional)
+    //   - schedule: array of strings (optional)
+    //   - published: boolean (optional)
+    //
+    // Collection: activities
+    // Document ID: auto-generated
+    // Fields:
+    //   - name: string (required)
+    //   - coachId: string (required)
+    //   - coachName: string (required)
+    //   - schedule: string (required)
+    //   - price: number (required)
+    //   - image: string (optional)
+    //   - description: string (optional)
+    //   - published: boolean (optional)
+    //
+    // Collection: news
+    // Document ID: auto-generated
+    // Fields:
+    //   - title: string (required)
+    //   - date: string (required)
+    //   - content: string (required)
+    //   - description: string (optional)
+    //   - image: string (optional)
+    //   - category: string (optional)
+    //   - published: boolean (optional)
+    //
+    // Collection: bookings
+    // Document ID: auto-generated
+    // Fields:
+    //   - activityId: string (required)
+    //   - coachId: string (required)
+    //   - date: string (required)
+    //   - time: string (required)
+    //   - userId: string (required, must match auth.uid)
+    //   - userName: string (optional)
+    //   - userEmail: string (optional)
+    //
+    // Collection: users
+    // Document ID: auth.uid
+    // Fields:
+    //   - email: string (required)
+    //   - role: string (required, 'admin' or 'member')
+    //   - name: string (optional)
+    //   - clubId: string (required for self-signup, optional for admin-created)
+    //   - createdAt: timestamp (optional)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() && 
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+         ((request.auth.token.email == "teachersarahothman2411@gmail.com" || request.auth.token.email == "mr.amirahmed2015@gmail.com") && request.auth.token.email_verified == true));
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function isValidString(field, maxLen) {
+      return request.resource.data[field] is string && request.resource.data[field].size() <= maxLen;
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidCoach(data) {
+      return hasRequiredFields(['name', 'sport', 'experience', 'rating', 'clubId']) &&
+             data.name is string && data.name.size() < 100 &&
+             data.sport is string && data.sport.size() < 50 &&
+             data.experience is number &&
+             data.rating is number &&
+             data.clubId is string && data.clubId.size() < 50;
+    }
+
+    function isValidActivity(data) {
+      return hasRequiredFields(['name', 'category', 'coachId', 'coachName', 'schedule', 'price', 'clubId']) &&
+             data.name is string && data.name.size() < 100 &&
+             data.category is string && data.category.size() < 50 &&
+             data.coachId is string &&
+             data.price is number && data.price >= 0 &&
+             data.clubId is string && data.clubId.size() < 50;
+    }
+
+    function isValidNews(data) {
+      return hasRequiredFields(['title', 'type', 'date', 'content', 'clubId']) &&
+             data.title is string && data.title.size() < 200 &&
+             data.type is string && data.type.size() < 50 &&
+             data.content is string && data.content.size() < 10000 &&
+             data.clubId is string && data.clubId.size() < 50;
+    }
+
+    function isValidBooking(data) {
+      return hasRequiredFields(['activityId', 'coachId', 'date', 'time', 'userId', 'clubId']) &&
+             data.userId == request.auth.uid &&
+             data.clubId is string && data.clubId.size() < 50;
+    }
+
+    function isValidUser(data) {
+      return hasRequiredFields(['email', 'role']) &&
+             data.role in ['admin', 'member'] &&
+             data.email is string && data.email.size() < 255 &&
+             (!('name' in data) || (data.name is string && data.name.size() < 100)) &&
+             (!('clubId' in data) || (data.clubId is string && data.clubId.size() < 50)) &&
+             // If the user is NOT an admin, they MUST provide a clubId (even if empty string)
+             // If the user IS an admin, they can skip clubId
+             (isAdmin() || 'clubId' in data);
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    // Coaches
+    match /coaches/{coachId} {
+      allow read: if true;
+      allow create, update: if isAdmin() && isValidCoach(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    // Activities
+    match /activities/{activityId} {
+      allow read: if true;
+      allow create, update: if isAdmin() && isValidActivity(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    // News
+    match /news/{newsId} {
+      allow read: if true;
+      allow create, update: if isAdmin() && isValidNews(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    // Bookings
+    match /bookings/{bookingId} {
+      allow read: if isAuthenticated() && (request.auth.uid == resource.data.userId || isAdmin());
+      allow create: if isAuthenticated() && isValidBooking(request.resource.data);
+      allow update: if isAdmin() && isValidBooking(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    // Users (for roles)
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow create: if isAuthenticated() && isOwner(userId) && isValidUser(request.resource.data) && (request.resource.data.role == 'member' || isAdmin());
+      allow update: if (isOwner(userId) && isValidUser(request.resource.data) && request.resource.data.role == resource.data.role) || isAdmin();
+      allow delete: if isAdmin();
+    }
+  }
+}
